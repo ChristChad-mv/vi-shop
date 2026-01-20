@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+pydantic
+redis
+google-genai
+google-adk[a2a]
+ucp-sdk
+httpx
+python-dotenv
