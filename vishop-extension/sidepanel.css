@@ -47,7 +47,9 @@
     font-weight: 800;
     background: linear-gradient(135deg, #fff 0%, #a5b4fc 100%);
     -webkit-background-clip: text;
+    background-clip: text;
     -webkit-text-fill-color: transparent;
+
     margin: 0;
     letter-spacing: -0.5px;
 }
@@ -175,10 +177,11 @@
 }
 
 /* Action Bar in Chat */
-.sp-product-mini-card {
-    padding: 16px 20px;
-    background: rgba(99, 102, 241, 0.05);
+.sp-agent-surface {
+    padding: 12px;
+    margin-bottom: 8px;
 }
+
 
 .sp-btn-ucp {
     width: 100%;
