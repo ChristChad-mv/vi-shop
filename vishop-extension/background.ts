@@ -1,18 +1,16 @@
-// Background service worker for ViShop extension
-
-export { }
+import { CONFIG, logger } from "./config"
 
 // Listen for extension installation
 chrome.runtime.onInstalled.addListener(() => {
-    console.log("ViShop extension installed!")
+    logger.log("Extension installed!")
 })
 
 // Handle messages from content scripts and popup
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    // 1. Open Side Panel request
     if (message.action === "openSidePanel") {
-        console.log("Background: Action -> Opening Side Panel")
+        logger.log("Action -> Opening Side Panel")
 
-        // If it's a new scan, show loading in the panel
         if (message.loading) {
             chrome.storage.local.set({ currentProduct: null })
         } else if (message.product) {
@@ -24,25 +22,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
         if (sender.tab?.id) {
             chrome.sidePanel.open({ tabId: sender.tab.id }).catch(err => {
-                console.error("Background: Failed to open side panel", err)
+                logger.error("Failed to open side panel", err)
             })
         }
     }
 
-    if (message.action === "productFound") {
-        // Store product data for side panel
-        chrome.storage.local.set({
-            currentProduct: message.product,
-            timestamp: Date.now()
-        })
-    }
-
+    // 2. Image Analysis Proxy
     if (message.action === "analyzeImage") {
-        // Proxy the API call through background script to avoid CSP issues
         const analyze = async () => {
             try {
-                console.log("Background: Analyzing image...")
-                const response = await fetch("http://localhost:8000/api/v1/scan/", {
+                logger.log("Analyzing image frame...")
+                const response = await fetch(CONFIG.BACKEND_URL, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -51,43 +41,44 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                         timestamp: message.payload.timestamp
                     })
                 })
+
+                if (!response.ok) throw new Error(`Backend returned ${response.status}`)
+
                 const data = await response.json()
-                // Store first product if found
+
+                // Persistence
                 if (data.hotspots && data.hotspots.length > 0) {
                     chrome.storage.local.set({
                         currentHotspots: data.hotspots,
-                        currentProduct: data.hotspots[0], // Set first one as default selected
+                        currentProduct: data.hotspots[0],
+                        lastCapturedImage: message.payload.image, // Store the image!
                         timestamp: Date.now()
                     })
                 }
+
                 sendResponse({ success: true, data })
             } catch (error) {
-                console.error("Background: Analysis failed", error)
-                sendResponse({ success: false, error: error.toString() })
+                logger.error("Analysis failed", error)
+                chrome.storage.local.set({ isScanning: false })
+                sendResponse({ success: false, error: error instanceof Error ? error.message : "Network error" })
             }
         }
         analyze()
-        return true // Keep channel open for async response
+        return true // Async response
     }
 
     return true
 })
 
-// Enable side panel on supported pages
+// Enable side panel only on supported sites
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     if (!tab.url) return
 
-    const supportedSites = [
-        "youtube.com",
-        "netflix.com",
-        "tiktok.com"
-    ]
-
-    const isSupported = supportedSites.some(site => tab.url?.includes(site))
+    const isSupported = CONFIG.SUPPORTED_SITES.some(site => tab.url?.includes(site))
 
     await chrome.sidePanel.setOptions({
         tabId,
         path: isSupported ? "sidepanel.html" : undefined,
         enabled: isSupported
-    })
+    }).catch(() => { /* Silent fail in some Chrome contexts */ })
 })
