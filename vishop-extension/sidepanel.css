@@ -35,11 +35,28 @@
 
 /* Header */
 .sp-header {
-    padding: 24px 20px;
-    background: rgba(15, 18, 25, 0.8);
+    padding: 20px;
+    background: rgba(15, 18, 25, 0.85);
     backdrop-filter: blur(20px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     z-index: 10;
+}
+
+.sp-logo-area {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 4px;
+    flex-shrink: 0;
+}
+
+.sp-header-logo {
+    height: 32px;
+    width: 32px;
+    border-radius: 8px;
+    object-fit: cover;
+    box-shadow: 0 0 15px rgba(0, 209, 255, 0.3);
+    flex-shrink: 0;
 }
 
 .sp-header h1 {
@@ -59,6 +76,36 @@
     color: #94a3b8;
     margin-top: 4px;
     font-weight: 500;
+}
+
+/* List Layout */
+.sp-list-layout {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+}
+
+.sp-hero-container {
+    position: relative;
+    width: 100%;
+    max-height: 220px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.sp-hero-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.sp-hero-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 60%, rgba(15, 18, 25, 0.8) 100%);
 }
 
 /* List View Layout */

@@ -1,6 +1,7 @@
 import cssText from "data-text:~style.css"
 import type { PlasmoCSConfig } from "plasmo"
 import { useEffect, useState, useRef } from "react"
+import { CONFIG, logger } from "../config"
 
 export const config: PlasmoCSConfig = {
   matches: ["https://www.youtube.com/*", "https://*.youtube.com/*"],
@@ -38,14 +39,13 @@ interface Hotspot {
   label: string
   box_2d: number[]
   confidence: number
-  ucp_id?: string // Integration of Universal Catalog Protocol
 }
 
 const ViShopOverlay = () => {
   const [isPaused, setIsPaused] = useState(false)
   const [isScanning, setIsScanning] = useState(false)
-  const [hotspots, setHotspots] = useState<Hotspot[]>([])
   const [videoFound, setVideoFound] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [overlayStyle, setOverlayStyle] = useState<React.CSSProperties>({
     position: 'absolute',
     pointerEvents: 'none',
@@ -54,7 +54,6 @@ const ViShopOverlay = () => {
   })
 
   const videoRef = useRef<HTMLVideoElement | null>(null)
-  const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let resizeObserver: ResizeObserver | null = null
@@ -78,7 +77,7 @@ const ViShopOverlay = () => {
           pointerEvents: 'none',
           zIndex: 2147483647,
           display: 'block',
-          transition: 'all 0.1s ease-out' // Smooth adjustment
+          transition: 'all 0.15s ease-out'
         })
 
         if (!videoFound) setVideoFound(true)
@@ -91,15 +90,12 @@ const ViShopOverlay = () => {
       const video = document.querySelector("video")
       if (video && video !== activeVideo) {
         activeVideo = video
-
-        // Listen to native events for state
         video.onpause = () => { setIsPaused(true); updatePosition(); }
-        video.onplay = () => { setIsPaused(false); setHotspots([]); }
-
-        // Resize observer for perfect "Pixel-Perfect" tracking
+        video.onplay = () => { setIsPaused(false); setError(null); }
         resizeObserver = new ResizeObserver(() => updatePosition())
         resizeObserver.observe(video)
         updatePosition()
+        logger.log("Video player detected and attached")
       }
     }, 1000)
 
@@ -115,71 +111,72 @@ const ViShopOverlay = () => {
     const canvas = document.createElement("canvas")
     canvas.width = video.videoWidth
     canvas.height = video.videoHeight
-    canvas.getContext("2d")?.drawImage(video, 0, 0)
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return null
+    ctx.drawImage(video, 0, 0)
     return canvas.toDataURL("image/jpeg", 0.8)
   }
 
   const handleScan = async () => {
-    console.log("ViShop: Starting Temporal Scene Scan with Visual Context (UCP Ready)...")
+    if (isScanning) return
+    logger.log("Starting Scene Scan...")
     setIsScanning(true)
-    setHotspots([])
+    setError(null)
 
-    // 1. IMMEDIATELY open side panel and set scanning state
+    // 1. Storage Sync
     chrome.storage.local.set({ isScanning: true, currentHotspots: [] })
     chrome.runtime.sendMessage({ action: "openSidePanel", loading: true })
 
     try {
       const video = videoRef.current || document.querySelector("video")
       const timestamp = video ? video.currentTime : 0
-      const url = window.location.href
 
-      // 2. CAPTURE the actual frame (Eliminate hallucinations)
+      // 2. Capture Visual Context
       const image = await captureFrame()
-      console.log(`ViShop: Sequence captured at ${timestamp}s. Sending to Gemini...`)
+      if (!image) throw new Error("Frame capture failed")
 
+      // 3. Request Analysis via Background Proxy
       const response = await chrome.runtime.sendMessage({
         action: "analyzeImage",
         payload: {
-          image: image, // Visual context
-          url: url,     // Video context
-          timestamp: timestamp,
-          range: 10
+          image: image,
+          url: window.location.href,
+          timestamp: timestamp
         }
       })
 
-      if (response?.success && response.data.hotspots) {
-        console.log("ViShop: Analysis Success!", response.data.hotspots)
-        setHotspots(response.data.hotspots)
-      } else {
-        console.error("ViShop: Scan failed or returned no data", response)
-      }
+      if (!response?.success) throw new Error(response?.error || "Analysis failed")
+      logger.log("Analysis success")
+
     } catch (e) {
-      console.error("ViShop Scan Error", e)
+      const msg = e instanceof Error ? e.message : "Unknown error"
+      logger.error("Scan Error:", msg)
+      setError(`Error: ${msg}`)
+      chrome.storage.local.set({ isScanning: false })
     } finally {
       setIsScanning(false)
-      chrome.storage.local.set({ isScanning: false })
     }
   }
 
   if (!videoFound) return null
 
   return (
-    <div className="vishop-container" style={overlayStyle} ref={containerRef}>
-      {/* 1. Purple Precision Border (Pause Only) */}
+    <div className="vishop-container" style={overlayStyle}>
+      {/* 1. Brand Overlay Border */}
       {isPaused && (
         <div style={{
           position: 'absolute',
           inset: 0,
-          border: '4px solid #ad66ea',
-          backgroundColor: 'rgba(173, 102, 234, 0.1)',
+          border: isScanning ? '4px solid #00D1FF' : '2px solid rgba(189, 0, 255, 0.4)',
+          backgroundColor: isScanning ? 'rgba(0, 209, 255, 0.05)' : 'rgba(189, 0, 255, 0.05)',
           pointerEvents: 'none',
           boxSizing: 'border-box',
           borderRadius: '4px',
-          animation: 'vishop-fade-in 0.3s ease-out'
+          transition: 'all 0.4s ease'
         }} />
       )}
 
-      {/* 2. Elegant Floating Scan Button (Pause Only) */}
+      {/* 2. Floating Action Controls */}
       {isPaused && (
         <div style={{
           position: 'absolute',
@@ -190,77 +187,91 @@ const ViShopOverlay = () => {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: '8px'
+          gap: '12px'
         }}>
+          {error && (
+            <div style={{
+              background: 'rgba(239, 68, 68, 0.9)',
+              color: 'white',
+              fontSize: '11px',
+              padding: '4px 12px',
+              borderRadius: '6px',
+              backdropFilter: 'blur(10px)'
+            }}>
+              {error}
+            </div>
+          )}
+
           <button
             onClick={(e) => { e.stopPropagation(); handleScan(); }}
             disabled={isScanning}
             style={{
               pointerEvents: 'auto',
               background: isScanning
-                ? 'rgba(99, 102, 241, 0.3)'
-                : 'rgba(0, 0, 0, 0.75)',
+                ? 'linear-gradient(135deg, rgba(0, 209, 255, 0.4), rgba(189, 0, 255, 0.4))'
+                : 'rgba(0, 0, 0, 0.8)',
               backdropFilter: 'blur(12px)',
               color: 'white',
-              padding: '10px 20px',
+              padding: '12px 32px',
               borderRadius: '100px',
-              fontSize: '13px',
-              fontWeight: 600,
-              letterSpacing: '0.3px',
+              fontSize: '14px',
+              fontWeight: 800,
+              letterSpacing: '0.8px',
               boxShadow: isScanning
-                ? '0 0 30px rgba(99, 102, 241, 0.5)'
-                : '0 8px 32px rgba(0, 0, 0, 0.4)',
-              border: isScanning
-                ? '1px solid rgba(99, 102, 241, 0.5)'
-                : '1px solid rgba(255, 255, 255, 0.15)',
+                ? '0 0 30px rgba(0, 209, 255, 0.5)'
+                : '0 10px 40px rgba(0, 0, 0, 0.6)',
+              border: '1px solid rgba(255, 255, 255, 0.2)',
               cursor: isScanning ? 'wait' : 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+              gap: '12px',
+              transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
+              fontFamily: 'system-ui, -apple-system, sans-serif',
+              textTransform: 'uppercase'
             }}
             onMouseEnter={(e) => {
               if (!isScanning) {
-                e.currentTarget.style.background = 'rgba(99, 102, 241, 0.9)';
-                e.currentTarget.style.transform = 'scale(1.05)';
+                e.currentTarget.style.background = 'linear-gradient(135deg, #00D1FF, #BD00FF)';
+                e.currentTarget.style.transform = 'scale(1.08) translateY(-4px)';
+                e.currentTarget.style.boxShadow = '0 15px 30px rgba(0, 209, 255, 0.4)';
               }
             }}
             onMouseLeave={(e) => {
               if (!isScanning) {
-                e.currentTarget.style.background = 'rgba(0, 0, 0, 0.75)';
-                e.currentTarget.style.transform = 'scale(1)';
+                e.currentTarget.style.background = 'rgba(0, 0, 0, 0.8)';
+                e.currentTarget.style.transform = 'scale(1) translateY(0)';
+                e.currentTarget.style.boxShadow = '0 10px 40px rgba(0, 0, 0, 0.6)';
               }
             }}
           >
             {isScanning ? (
               <>
-                <span style={{
-                  animation: 'spin 1s linear infinite',
-                  display: 'inline-block'
-                }}>⟳</span>
-                <span>Analyzing...</span>
+                <div style={{
+                  width: '14px', height: '14px',
+                  border: '2px solid #00D1FF', borderTopColor: 'transparent',
+                  borderRadius: '50%', animation: 'spin 0.8s linear infinite'
+                }}></div>
+                <span>Gemini analyzing...</span>
               </>
             ) : (
               <>
-                <span style={{ fontSize: '14px' }}>✦</span>
-                <span>Scan Scene</span>
+                <span style={{ fontSize: '18px', color: '#00D1FF' }}>✦</span>
+                <span>Scan with ViShop</span>
               </>
             )}
           </button>
+
           <div style={{
             color: 'rgba(255, 255, 255, 0.6)',
             fontSize: '10px',
-            fontWeight: 500,
-            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-            textShadow: '0 1px 3px rgba(0,0,0,0.8)'
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '1px'
           }}>
-            ViShop • Gemini 3
+            Powered by Gemini 3.0 & A2A
           </div>
         </div>
       )}
-
-      {/* Shop Now button removed as requested */}
     </div>
   )
 }
