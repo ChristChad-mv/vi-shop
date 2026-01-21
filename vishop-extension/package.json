@@ -1,9 +1,9 @@
 {
   "name": "vishop-extension",
-  "displayName": "Vishop extension",
+  "displayName": "ViShop",
   "version": "0.0.1",
   "description": "ViShop - The Shazam of Video Shopping",
-  "author": "Christ Chad. ViShop Team",
+  "author": "ViShop Team",
   "scripts": {
     "dev": "plasmo dev",
     "build": "plasmo build",
@@ -25,7 +25,13 @@
   },
   "manifest": {
     "host_permissions": [
-      "https://*/*"
+      "https://*/*",
+      "http://localhost:8000/*"
+    ],
+    "permissions": [
+      "activeTab",
+      "storage",
+      "sidePanel"
     ]
   }
 }
