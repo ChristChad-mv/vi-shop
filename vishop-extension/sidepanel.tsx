@@ -1,5 +1,8 @@
 import { useEffect, useState, useRef } from "react"
 import "./sidepanel.css"
+import "./components/A2UIEngine.css"
+import { A2UIEngine } from "./components/A2UIEngine"
+import { useA2A } from "./hooks/useA2A"
 
 interface Product {
     id: string
@@ -23,6 +26,7 @@ function SidePanel() {
     const [isTyping, setIsTyping] = useState(false)
 
     const chatEndRef = useRef<HTMLDivElement>(null)
+    const agent = useA2A()
 
     useEffect(() => {
         // Initial load
@@ -54,8 +58,16 @@ function SidePanel() {
         setSelectedProduct(p)
         setView("chat")
         setMessages([
-            { role: "assistant", content: `I've found information about the **${p.label}**. How can I help you discover or purchase it?` }
+            { role: "assistant", content: `I'm consulting the **ViShop Commerce Expert** for the ${p.label}...` }
         ])
+
+        // Handover to the Commerce Agent with a descriptive prompt
+        agent.sendMessage(`I want to see more details and buy this product: ${p.label}`).then(responseText => {
+            if (responseText) {
+                setMessages(prev => [...prev, { role: "assistant", content: responseText }]);
+            }
+        });
+
     }
 
     const handleSendMessage = async () => {
@@ -66,24 +78,13 @@ function SidePanel() {
         setInputValue("")
         setIsTyping(true)
 
-        try {
-            const response = await fetch("http://localhost:8000/api/v1/chat/", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    product_name: selectedProduct.label,
-                    message: inputValue,
-                    history: messages
-                })
-            })
-            const data = await response.json()
-            const assistantMsg: Message = { role: "assistant", content: data.reply }
-            setMessages(prev => [...prev, assistantMsg])
-        } catch (error) {
-            console.error("Chat error:", error)
-        } finally {
-            setIsTyping(false)
+        // Redirect to agent
+        const responseText = await agent.sendMessage(inputValue);
+        if (responseText) {
+            setMessages(prev => [...prev, { role: "assistant", content: responseText }]);
         }
+        setIsTyping(false);
+
     }
 
     if (loading) return (
@@ -142,12 +143,11 @@ function SidePanel() {
                         <span>{selectedProduct?.label}</span>
                     </div>
 
-                    <div className="sp-product-mini-card">
-                        <div className="sp-actions-row">
-                            <button className="sp-btn-ucp" onClick={() => alert("UCP Checkout initialized...")}>
-                                ⚡ Buy Now
-                            </button>
-                        </div>
+                    <div className="sp-agent-surface">
+                        <A2UIEngine
+                            messages={agent.a2uiMessages}
+                            onAction={agent.dispatchAction}
+                        />
                     </div>
 
                     <div className="sp-messages">
@@ -156,9 +156,9 @@ function SidePanel() {
                                 {msg.content}
                             </div>
                         ))}
-                        {isTyping && (
+                        {(isTyping || agent.isCommunicating) && (
                             <div className="assistant-msg typing">
-                                Gemini is analyzing the product...
+                                {agent.isCommunicating ? "Connecting to Commerce Expert..." : "Gemini is thinking..."}
                             </div>
                         )}
                         <div ref={chatEndRef} />
@@ -167,7 +167,7 @@ function SidePanel() {
                     <div className="sp-input-area">
                         <input
                             type="text"
-                            placeholder="Ask Gemini anything..."
+                            placeholder="Ask the expert..."
                             value={inputValue}
                             onChange={(e) => setInputValue(e.target.value)}
                             onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
@@ -178,10 +178,11 @@ function SidePanel() {
             )}
 
             <footer className="low-branding">
-                Gemini 3 Vision Engine
+                Powered by Gemini 3 & A2UI Protocol
             </footer>
         </div>
     )
 }
 
 export default SidePanel
+
