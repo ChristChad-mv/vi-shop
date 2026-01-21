@@ -124,7 +124,8 @@ const ViShopOverlay = () => {
     setIsScanning(true)
     setHotspots([])
 
-    // 1. IMMEDIATELY open side panel to preserve user gesture
+    // 1. IMMEDIATELY open side panel and set scanning state
+    chrome.storage.local.set({ isScanning: true, currentHotspots: [] })
     chrome.runtime.sendMessage({ action: "openSidePanel", loading: true })
 
     try {
@@ -156,6 +157,7 @@ const ViShopOverlay = () => {
       console.error("ViShop Scan Error", e)
     } finally {
       setIsScanning(false)
+      chrome.storage.local.set({ isScanning: false })
     }
   }
 
@@ -177,43 +179,83 @@ const ViShopOverlay = () => {
         }} />
       )}
 
-      {/* 2. Primary Scan Button (Pause Only) */}
+      {/* 2. Elegant Floating Scan Button (Pause Only) */}
       {isPaused && (
         <div style={{
           position: 'absolute',
-          bottom: '12%',
+          bottom: '80px',
           left: '50%',
           transform: 'translateX(-50%)',
           pointerEvents: 'none',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: '10px'
+          gap: '8px'
         }}>
           <button
             onClick={(e) => { e.stopPropagation(); handleScan(); }}
             disabled={isScanning}
             style={{
               pointerEvents: 'auto',
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              background: isScanning
+                ? 'rgba(99, 102, 241, 0.3)'
+                : 'rgba(0, 0, 0, 0.75)',
+              backdropFilter: 'blur(12px)',
               color: 'white',
-              padding: '16px 32px',
-              borderRadius: '50px',
-              fontSize: '18px',
-              fontWeight: 800,
-              boxShadow: '0 10px 40px rgba(102, 126, 234, 0.6)',
-              border: '2px solid rgba(255,255,255,0.4)',
-              cursor: 'pointer',
+              padding: '10px 20px',
+              borderRadius: '100px',
+              fontSize: '13px',
+              fontWeight: 600,
+              letterSpacing: '0.3px',
+              boxShadow: isScanning
+                ? '0 0 30px rgba(99, 102, 241, 0.5)'
+                : '0 8px 32px rgba(0, 0, 0, 0.4)',
+              border: isScanning
+                ? '1px solid rgba(99, 102, 241, 0.5)'
+                : '1px solid rgba(255, 255, 255, 0.15)',
+              cursor: isScanning ? 'wait' : 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
-              transition: 'all 0.2s'
+              gap: '8px',
+              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+            }}
+            onMouseEnter={(e) => {
+              if (!isScanning) {
+                e.currentTarget.style.background = 'rgba(99, 102, 241, 0.9)';
+                e.currentTarget.style.transform = 'scale(1.05)';
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!isScanning) {
+                e.currentTarget.style.background = 'rgba(0, 0, 0, 0.75)';
+                e.currentTarget.style.transform = 'scale(1)';
+              }
             }}
           >
-            {isScanning ? "✨ Gemini is Analyzing..." : <><span>🔍</span> Scan This Scene</>}
+            {isScanning ? (
+              <>
+                <span style={{
+                  animation: 'spin 1s linear infinite',
+                  display: 'inline-block'
+                }}>⟳</span>
+                <span>Analyzing...</span>
+              </>
+            ) : (
+              <>
+                <span style={{ fontSize: '14px' }}>✦</span>
+                <span>Scan Scene</span>
+              </>
+            )}
           </button>
-          <div style={{ color: 'white', fontSize: '10px', opacity: 0.8, textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>
-            Powered by Gemini 3 
+          <div style={{
+            color: 'rgba(255, 255, 255, 0.6)',
+            fontSize: '10px',
+            fontWeight: 500,
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+            textShadow: '0 1px 3px rgba(0,0,0,0.8)'
+          }}>
+            ViShop • Gemini 3
           </div>
         </div>
       )}
