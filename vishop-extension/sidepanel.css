@@ -136,7 +136,9 @@
 .sp-chat-container {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    flex: 1;
+    min-height: 0;
+    /* Critical for flex children scrolling */
     background: radial-gradient(circle at bottom left, rgba(168, 85, 247, 0.05), transparent);
 }
 
@@ -148,6 +150,7 @@
     align-items: center;
     gap: 12px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    flex-shrink: 0;
 }
 
 .sp-back-btn {
@@ -176,12 +179,40 @@
     text-overflow: ellipsis;
 }
 
-/* Action Bar in Chat */
-.sp-agent-surface {
-    padding: 12px;
-    margin-bottom: 8px;
+/* SCROLLABLE CONTENT AREA - Contains both messages and A2UI */
+.sp-chat-content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
 }
 
+/* Messages within the scrollable area */
+.sp-messages-inline {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* A2UI Surface - Inline within scroll */
+.sp-agent-surface-inline {
+    padding: 16px;
+    background: rgba(15, 18, 25, 0.6);
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    margin-top: 8px;
+}
+
+/* Legacy agent surface positioning - keep for compatibility */
+.sp-agent-surface {
+    padding: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(15, 18, 25, 0.5);
+}
 
 .sp-btn-ucp {
     width: 100%;
@@ -203,7 +234,7 @@
     filter: brightness(1.1);
 }
 
-/* Messages Area */
+/* Messages Area - old style for compatibility */
 .sp-messages {
     flex: 1;
     padding: 20px;
@@ -244,13 +275,15 @@
     font-size: 12px;
 }
 
-/* Input Area */
+/* Input Area - Fixed at bottom */
 .sp-input-area {
-    padding: 20px;
+    padding: 16px 20px;
     background: #0f1219;
     border-top: 1px solid rgba(255, 255, 255, 0.05);
     display: flex;
     gap: 12px;
+    flex-shrink: 0;
+    /* Prevent shrinking - stay at bottom */
 }
 
 .sp-input-area input {

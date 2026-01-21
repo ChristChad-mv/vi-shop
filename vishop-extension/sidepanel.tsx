@@ -178,52 +178,58 @@ function SidePanel() {
                         <span>{selectedProduct?.label}</span>
                     </div>
 
-                    {/* Text messages FIRST, then A2UI */}
-                    <div className="sp-messages">
-                        {messages.map((msg, i) => (
-                            <div key={i} className={`${msg.role}-msg`}>
-                                {msg.content}
-                            </div>
-                        ))}
-
-                        {/* Loading indicator with better UX */}
-                        {agent.isCommunicating && (
-                            <div className="assistant-msg agent-thinking">
-                                <div className="thinking-indicator">
-                                    <div className="thinking-dot"></div>
-                                    <div className="thinking-dot"></div>
-                                    <div className="thinking-dot"></div>
+                    {/* SINGLE SCROLLABLE CONTENT AREA - Messages + A2UI together */}
+                    <div className="sp-chat-content">
+                        {/* Text messages */}
+                        <div className="sp-messages-inline">
+                            {messages.map((msg, i) => (
+                                <div key={i} className={`${msg.role}-msg`}>
+                                    {msg.content}
                                 </div>
-                                <span className="thinking-text">
-                                    {messages.length === 0
-                                        ? "Searching for the best deals online..."
-                                        : "Gemini is researching..."}
-                                </span>
+                            ))}
+
+                            {/* Loading indicator */}
+                            {agent.isCommunicating && (
+                                <div className="assistant-msg agent-thinking">
+                                    <div className="thinking-indicator">
+                                        <div className="thinking-dot"></div>
+                                        <div className="thinking-dot"></div>
+                                        <div className="thinking-dot"></div>
+                                    </div>
+                                    <span className="thinking-text">
+                                        {messages.length === 0
+                                            ? "Searching for the best deals online..."
+                                            : "Gemini is researching..."}
+                                    </span>
+                                </div>
+                            )}
+
+                            {isTyping && !agent.isCommunicating && (
+                                <div className="assistant-msg typing">
+                                    <div className="thinking-indicator">
+                                        <div className="thinking-dot"></div>
+                                        <div className="thinking-dot"></div>
+                                        <div className="thinking-dot"></div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* A2UI Components - INSIDE the scrollable area */}
+                        {agent.a2uiMessages.length > 0 && (
+                            <div className="sp-agent-surface-inline">
+                                <A2UIEngine
+                                    messages={agent.a2uiMessages}
+                                    onAction={agent.dispatchAction}
+                                />
                             </div>
                         )}
 
-                        {isTyping && !agent.isCommunicating && (
-                            <div className="assistant-msg typing">
-                                <div className="thinking-indicator">
-                                    <div className="thinking-dot"></div>
-                                    <div className="thinking-dot"></div>
-                                    <div className="thinking-dot"></div>
-                                </div>
-                            </div>
-                        )}
+                        {/* Scroll anchor */}
                         <div ref={chatEndRef} />
                     </div>
 
-                    {/* A2UI Surface AFTER messages */}
-                    {agent.a2uiMessages.length > 0 && (
-                        <div className="sp-agent-surface">
-                            <A2UIEngine
-                                messages={agent.a2uiMessages}
-                                onAction={agent.dispatchAction}
-                            />
-                        </div>
-                    )}
-
+                    {/* Fixed input area at bottom */}
                     <div className="sp-input-area">
                         <input
                             type="text"
