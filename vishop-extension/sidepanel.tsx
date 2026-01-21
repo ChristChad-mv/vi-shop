@@ -20,6 +20,7 @@ function SidePanel() {
     const [hotspots, setHotspots] = useState<Product[]>([])
     const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
     const [loading, setLoading] = useState(true)
+    const [isScanning, setIsScanning] = useState(false) // NEW: Track scanning state
     const [view, setView] = useState<"list" | "chat">("list")
     const [messages, setMessages] = useState<Message[]>([])
     const [inputValue, setInputValue] = useState("")
@@ -30,22 +31,36 @@ function SidePanel() {
 
     useEffect(() => {
         // Initial load
-        chrome.storage.local.get(["currentHotspots", "currentProduct"], (data) => {
+        chrome.storage.local.get(["currentHotspots", "currentProduct", "isScanning"], (data) => {
             if (data.currentHotspots) {
                 setHotspots(data.currentHotspots)
             }
             if (data.currentProduct) {
                 setSelectedProduct(data.currentProduct)
             }
+            if (data.isScanning) {
+                setIsScanning(true)
+            }
             setLoading(false)
         })
 
         // Listen for updates from scan
         chrome.storage.onChanged.addListener((changes) => {
+            if (changes.isScanning) {
+                setIsScanning(changes.isScanning.newValue)
+                if (changes.isScanning.newValue) {
+                    // Clear old data when starting new scan
+                    setHotspots([])
+                    setSelectedProduct(null)
+                    setMessages([])
+                    agent.resetContext()
+                }
+            }
             if (changes.currentHotspots) {
                 setHotspots(changes.currentHotspots.newValue)
-                setView("list") // Switch to list view when new results arrive
+                setView("list")
                 setSelectedProduct(null)
+                setIsScanning(false)
             }
         })
     }, [])
@@ -57,17 +72,16 @@ function SidePanel() {
     const handleSelectProduct = (p: Product) => {
         setSelectedProduct(p)
         setView("chat")
-        setMessages([
-            { role: "assistant", content: `I'm consulting the **ViShop Commerce Expert** for the ${p.label}...` }
-        ])
+        // Clear previous A2UI messages before new request
+        agent.resetContext()
+        setMessages([])
 
         // Handover to the Commerce Agent with a descriptive prompt
         agent.sendMessage(`I want to see more details and buy this product: ${p.label}`).then(responseText => {
             if (responseText) {
-                setMessages(prev => [...prev, { role: "assistant", content: responseText }]);
+                setMessages([{ role: "assistant", content: responseText }]);
             }
         });
-
     }
 
     const handleSendMessage = async () => {
@@ -78,21 +92,40 @@ function SidePanel() {
         setInputValue("")
         setIsTyping(true)
 
-        // Redirect to agent
         const responseText = await agent.sendMessage(inputValue);
         if (responseText) {
             setMessages(prev => [...prev, { role: "assistant", content: responseText }]);
         }
         setIsTyping(false);
-
     }
 
+    // Loading state
     if (loading) return (
         <div className="sp-container sp-loading">
             <div className="sp-spinner" />
         </div>
     )
 
+    // Scanning state - NEW: Beautiful scanning animation
+    if (isScanning) {
+        return (
+            <div className="sp-container sp-scanning">
+                <div className="scanning-animation">
+                    <div className="scan-ring"></div>
+                    <div className="scan-ring delay-1"></div>
+                    <div className="scan-ring delay-2"></div>
+                    <div className="scan-icon">🔍</div>
+                </div>
+                <h2 className="scanning-title">Gemini is Analyzing...</h2>
+                <p className="scanning-subtitle">Detecting products in your video scene</p>
+                <div className="scanning-dots">
+                    <span></span><span></span><span></span>
+                </div>
+            </div>
+        )
+    }
+
+    // Empty state
     if (hotspots.length === 0) {
         return (
             <div className="sp-container sp-empty">
@@ -107,7 +140,7 @@ function SidePanel() {
         <div className="sp-container">
             <header className="sp-header">
                 <h1>Discovery Results</h1>
-                <div className="results-count">{hotspots.length} items detected in sequence</div>
+                <div className="results-count">{hotspots.length} items detected</div>
             </header>
 
             {view === "list" ? (
@@ -123,8 +156,10 @@ function SidePanel() {
                                 {p.label.toLowerCase().includes('shirt') || p.label.toLowerCase().includes('top') ? '👕' :
                                     p.label.toLowerCase().includes('bag') || p.label.toLowerCase().includes('suitcase') ? '💼' :
                                         p.label.toLowerCase().includes('camera') ? '📷' :
-                                            p.label.toLowerCase().includes('glass') ? '🪟' :
-                                                p.label.toLowerCase().includes('chair') || p.label.toLowerCase().includes('table') ? '🛋️' : '🛍️'}
+                                            p.label.toLowerCase().includes('bottle') || p.label.toLowerCase().includes('juice') ? '🍹' :
+                                                p.label.toLowerCase().includes('supplement') || p.label.toLowerCase().includes('vitamin') ? '💊' :
+                                                    p.label.toLowerCase().includes('glass') ? '🪟' :
+                                                        p.label.toLowerCase().includes('chair') || p.label.toLowerCase().includes('table') ? '🛋️' : '🛍️'}
                             </div>
                             <div className="item-details">
                                 <div className="item-name">{p.label}</div>
@@ -139,40 +174,68 @@ function SidePanel() {
             ) : (
                 <div className="sp-chat-container">
                     <div className="sp-chat-header">
-                        <button className="sp-back-btn" onClick={() => setView("list")}>←</button>
+                        <button className="sp-back-btn" onClick={() => { setView("list"); agent.resetContext(); }}>←</button>
                         <span>{selectedProduct?.label}</span>
                     </div>
 
-                    <div className="sp-agent-surface">
-                        <A2UIEngine
-                            messages={agent.a2uiMessages}
-                            onAction={agent.dispatchAction}
-                        />
-                    </div>
-
+                    {/* Text messages FIRST, then A2UI */}
                     <div className="sp-messages">
                         {messages.map((msg, i) => (
                             <div key={i} className={`${msg.role}-msg`}>
                                 {msg.content}
                             </div>
                         ))}
-                        {(isTyping || agent.isCommunicating) && (
+
+                        {/* Loading indicator with better UX */}
+                        {agent.isCommunicating && (
+                            <div className="assistant-msg agent-thinking">
+                                <div className="thinking-indicator">
+                                    <div className="thinking-dot"></div>
+                                    <div className="thinking-dot"></div>
+                                    <div className="thinking-dot"></div>
+                                </div>
+                                <span className="thinking-text">
+                                    {messages.length === 0
+                                        ? "Searching for the best deals online..."
+                                        : "Gemini is researching..."}
+                                </span>
+                            </div>
+                        )}
+
+                        {isTyping && !agent.isCommunicating && (
                             <div className="assistant-msg typing">
-                                {agent.isCommunicating ? "Connecting to Commerce Expert..." : "Gemini is thinking..."}
+                                <div className="thinking-indicator">
+                                    <div className="thinking-dot"></div>
+                                    <div className="thinking-dot"></div>
+                                    <div className="thinking-dot"></div>
+                                </div>
                             </div>
                         )}
                         <div ref={chatEndRef} />
                     </div>
 
+                    {/* A2UI Surface AFTER messages */}
+                    {agent.a2uiMessages.length > 0 && (
+                        <div className="sp-agent-surface">
+                            <A2UIEngine
+                                messages={agent.a2uiMessages}
+                                onAction={agent.dispatchAction}
+                            />
+                        </div>
+                    )}
+
                     <div className="sp-input-area">
                         <input
                             type="text"
-                            placeholder="Ask the expert..."
+                            placeholder="Ask about price, alternatives..."
                             value={inputValue}
                             onChange={(e) => setInputValue(e.target.value)}
                             onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                            disabled={agent.isCommunicating}
                         />
-                        <button onClick={handleSendMessage}>🚀</button>
+                        <button onClick={handleSendMessage} disabled={agent.isCommunicating}>
+                            {agent.isCommunicating ? "..." : "🚀"}
+                        </button>
                     </div>
                 </div>
             )}
@@ -185,4 +248,3 @@ function SidePanel() {
 }
 
 export default SidePanel
-
