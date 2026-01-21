@@ -1,0 +1,95 @@
+/* A2UI Engine Core Styles */
+.a2ui-engine-root {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+}
+
+.a2ui-surface {
+    animation: fadeIn 0.4s ease-out;
+}
+
+.a2ui-card {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.a2ui-column {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.a2ui-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+}
+
+.a2ui-text {
+    margin: 0;
+    color: white;
+}
+
+.a2ui-text.usage-h1 {
+    font-size: 24px;
+    font-weight: 800;
+}
+
+.a2ui-text.usage-h2 {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.a2ui-text.usage-h3 {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.a2ui-text.usage-body {
+    font-size: 14px;
+    opacity: 0.9;
+}
+
+.a2ui-button {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: white;
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.a2ui-button:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.a2ui-button.primary {
+    background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+    color: #000;
+    border: none;
+    box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+}
+
+.a2ui-button.primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(255, 215, 0, 0.4);
+}
+
+.a2ui-image {
+    width: 100%;
+    border-radius: 12px;
+}
+
+.a2ui-image.usage-header {
+    height: 150px;
+}
