@@ -100,12 +100,12 @@ deploy:
 		--memory "4Gi" \
 		--project $$PROJECT_ID \
 		--region "us-central1" \
-		--no-allow-unauthenticated \
+		--allow-unauthenticated \
 		--no-cpu-throttling \
 		--labels "created-by=adk" \
 		--update-build-env-vars "AGENT_VERSION=$(shell awk -F'"' '/^version = / {print $$2}' pyproject.toml || echo '0.0.0')" \
 		--update-env-vars \
-		"APP_URL=https://vishop-agent-$$PROJECT_NUMBER.us-central1.run.app" \
+		"APP_URL=https://vishop-agent-$$PROJECT_NUMBER.us-central1.run.app,GOOGLE_API_KEY=AIzaSyBNvChEDXXLTuFJ2bx4ZwKRMJny4Z1Ns0E,GOOGLE_GENAI_USE_VERTEXAI=False" \
 		$(if $(IAP),--iap) \
 		$(if $(PORT),--port=$(PORT))
 

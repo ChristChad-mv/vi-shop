@@ -1,0 +1,61 @@
+name: Deploy Services to Cloud Run
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'vishop-agent/**'
+      - 'vishop-backend/**'
+
+env:
+  PROJECT_ID: careflow-478811 # Remplacez par votre ID de projet si besoin
+  REGION: us-central1
+
+jobs:
+  deploy-agent:
+    if: contains(github.event.head_commit.modified, 'vishop-agent')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Google Auth
+        uses: 'google-github-actions/auth@v2'
+        with:
+          credentials_json: '${{ secrets.GCP_SA_KEY }}'
+
+      - name: 'Set up Cloud SDK'
+        uses: 'google-github-actions/setup-gcloud@v2'
+
+      - name: 'Deploy Agent'
+        run: |
+          cd vishop-agent
+          gcloud run deploy vishop-agent \
+            --source . \
+            --region ${{ env.REGION }} \
+            --allow-unauthenticated \
+            --set-env-vars="GOOGLE_API_KEY=${{ secrets.GOOGLE_API_KEY }},GOOGLE_GENAI_USE_VERTEXAI=False"
+
+  deploy-backend:
+    if: contains(github.event.head_commit.modified, 'vishop-backend')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Google Auth
+        uses: 'google-github-actions/auth@v2'
+        with:
+          credentials_json: '${{ secrets.GCP_SA_KEY }}'
+
+      - name: 'Set up Cloud SDK'
+        uses: 'google-github-actions/setup-gcloud@v2'
+
+      - name: 'Deploy Backend'
+        run: |
+          cd vishop-backend
+          gcloud run deploy vishop-backend \
+            --source . \
+            --region ${{ env.REGION }} \
+            --allow-unauthenticated \
+            --set-env-vars="GOOGLE_API_KEY=${{ secrets.GOOGLE_API_KEY }}"
