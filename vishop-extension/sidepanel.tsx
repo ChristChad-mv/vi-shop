@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react"
 import "./sidepanel.css"
 import "./components/A2UIEngine.css"
 import { A2UIEngine } from "./components/A2UIEngine"
+import { MarkdownMessage } from "./components/MarkdownMessage"
 import { useA2A } from "./hooks/useA2A"
 
 interface Product {
@@ -184,7 +185,11 @@ function SidePanel() {
                         <div className="sp-messages-inline">
                             {messages.map((msg, i) => (
                                 <div key={i} className={`${msg.role}-msg`}>
-                                    {msg.content}
+                                    {msg.role === 'assistant' ? (
+                                        <MarkdownMessage content={msg.content} />
+                                    ) : (
+                                        msg.content
+                                    )}
                                 </div>
                             ))}
 
