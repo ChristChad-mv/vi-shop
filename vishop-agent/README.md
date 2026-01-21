@@ -1,159 +1,306 @@
-# vishop-agent
+# 🤖 ViShop Agent - Commerce Intelligence Engine
 
-ReAct agent with A2A protocol [experimental]
-Agent generated with [`googleCloudPlatform/agent-starter-pack`](https://github.com/GoogleCloudPlatform/agent-starter-pack) version `0.31.5`
+> **AI-powered shopping assistant built with Google ADK and A2A Protocol**
 
-## Project Structure
+[![Google ADK](https://img.shields.io/badge/Google%20ADK-1.16+-4285F4?style=flat-square&logo=google)](https://github.com/google/adk-python)
+[![A2A Protocol](https://img.shields.io/badge/Protocol-A2A-blueviolet?style=flat-square)](https://github.com/google/A2A)
+[![Gemini 3 Pro](https://img.shields.io/badge/Gemini%203-Pro-EA4335?style=flat-square&logo=google)](https://deepmind.google/technologies/gemini/)
+
+## 📋 Overview
+
+The ViShop Agent is an intelligent commerce assistant powered by **Google Gemini 3 Pro**. It uses the **Agent Development Kit (ADK)** and **A2A Protocol** to provide:
+
+- Real-time product search via Google Search
+- Price comparison across retailers
+- Alternative product recommendations
+- Dynamic UI generation with A2UI
+
+## 🏗️ Architecture
 
 ```
 vishop-agent/
-├── app/         # Core agent code
-│   ├── agent.py               # Main agent logic
-│   ├── fast_api_app.py        # FastAPI Backend server
-│   └── app_utils/             # App utilities and helpers
-├── .cloudbuild/               # CI/CD pipeline configurations for Google Cloud Build
-├── deployment/                # Infrastructure and deployment scripts
-├── notebooks/                 # Jupyter notebooks for prototyping and evaluation
-├── tests/                     # Unit, integration, and load tests
-├── GEMINI.md                  # AI-assisted development guide
-├── Makefile                   # Development commands
-└── pyproject.toml             # Project dependencies
+├── app/
+│   ├── agent.py              # ADK agent definition
+│   ├── fast_api_app.py       # FastAPI server with A2A
+│   ├── prompt_builder.py     # Agent instructions & A2UI schema
+│   ├── a2ui_schema.py        # A2UI component definitions
+│   └── app_utils/
+│       ├── telemetry.py      # Logging & monitoring
+│       └── typing.py         # Type definitions
+├── deployment/               # Terraform & Cloud Run configs
+├── .env.example             # Environment template
+├── pyproject.toml           # Project configuration
+└── README.md                # This file
 ```
 
-> 💡 **Tip:** Use [Gemini CLI](https://github.com/google-gemini/gemini-cli) for AI-assisted development - project context is pre-configured in `GEMINI.md`.
+## 🚀 Quick Start
 
-## Requirements
+### Prerequisites
 
-Before you begin, ensure you have:
-- **uv**: Python package manager (used for all dependency management in this project) - [Install](https://docs.astral.sh/uv/getting-started/installation/) ([add packages](https://docs.astral.sh/uv/concepts/dependencies/) with `uv add <package>`)
-- **Google Cloud SDK**: For GCP services - [Install](https://cloud.google.com/sdk/docs/install)
-- **Terraform**: For infrastructure deployment - [Install](https://developer.hashicorp.com/terraform/downloads)
-- **make**: Build automation tool - [Install](https://www.gnu.org/software/make/) (pre-installed on most Unix-based systems)
+- Python 3.10+
+- [uv](https://github.com/astral-sh/uv) package manager
+- Google API Key with Gemini access
 
-
-## Quick Start
-
-Install required packages and launch the local development environment:
+### Installation
 
 ```bash
-make install && make playground
+# Navigate to agent directory
+cd vishop-agent
+
+# Create environment file
+cp .env.example .env
+# Edit .env with your credentials:
+# GOOGLE_API_KEY=your_key_here
+
+# Install dependencies with uv
+uv sync
+
+# Activate virtual environment
+source .venv/bin/activate
+
+# Start the server
+python -m uvicorn app.fast_api_app:app --host 0.0.0.0 --port 10004
 ```
-> **📊 Observability Note:** Agent telemetry (Cloud Trace) is always enabled. Prompt-response logging (GCS, BigQuery, Cloud Logging) is **disabled** locally, **enabled by default** in deployed environments (metadata only - no prompts/responses). See [Monitoring and Observability](#monitoring-and-observability) for details.
 
-## Commands
+The agent runs at `http://localhost:10004`
 
-| Command              | Description                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------- |
-| `make install`       | Install dependencies using uv                                                               |
-| `make playground`    | Launch local development environment                                                        |
-| `make lint`          | Run code quality checks                                                                     |
-| `make test`          | Run unit and integration tests                                                              |
-| `make deploy`        | Deploy agent to Cloud Run                                                                   |
-| `make local-backend` | Launch local development server with hot-reload                                             |
-| `make inspector`     | Launch A2A Protocol Inspector                                                               |
-| `make setup-dev-env` | Set up development environment resources using Terraform                                   |
+## 📡 API Endpoints
 
-For full command options and usage, refer to the [Makefile](Makefile).
+### Health Check
 
-## Using the A2A Inspector
+```http
+GET /health
+```
 
-This agent implements the [Agent2Agent (A2A) Protocol](https://a2a-protocol.org/), enabling interoperability with agents across different frameworks and languages.
+**Response:**
 
-The [A2A Inspector](https://github.com/a2aproject/a2a-inspector) provides the following core features:
-- 🔍 View agent card and capabilities
-- ✅ Validate A2A specification compliance
-- 💬 Test communication with live chat interface
-- 🐛 Debug with the raw message console
+```json
+{
+  "status": "healthy",
+  "agent": "vishop_agent",
+  "a2a_rpc": "/a2a/vishop_agent/rpc"
+}
+```
 
-### Local Testing
+### Simple Chat (Recommended for UI clients)
 
-1. Start your agent:
-   ```bash
-   make local-backend
-   ```
+```http
+POST /chat
+Content-Type: application/json
+```
 
-2. In a separate terminal, launch the A2A Protocol Inspector:
-   ```bash
-   make inspector
-   ```
+**Request:**
 
-3. Open http://localhost:5001 and connect to `http://localhost:8000/a2a/app/.well-known/agent-card.json`
+```json
+{
+  "text": "Find me the Apple AirPods Max in Space Gray",
+  "context_id": "optional-session-id"
+}
+```
 
-### Remote Testing
+**Response:**
 
-1. Deploy your agent:
-   ```bash
-   make deploy
-   ```
+```json
+{
+  "text": "I've found the **Apple AirPods Max** in Space Gray...",
+  "context_id": "abc123-session-id",
+  "parts": []
+}
+```
 
-2. Launch the inspector:
-   ```bash
-   make inspector
-   ```
+### A2A RPC Endpoint (Full Protocol)
 
-3. Get an authentication token:
-   ```bash
-   gcloud auth print-identity-token
-   ```
+```http
+POST /a2a/vishop_agent/rpc
+Content-Type: application/json
+```
 
-4. In the inspector UI at http://localhost:5001:
-   - Add an HTTP header with name: `Authorization`
-   - Set the value to: `Bearer <your-token-from-step-3>`
-   - Connect to your deployed Cloud Run URL
+**Request (JSON-RPC 2.0):**
 
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "message/send",
+  "params": {
+    "message": {
+      "messageId": "uuid",
+      "role": "user",
+      "parts": [{ "kind": "text", "text": "Find this product..." }],
+      "kind": "message"
+    }
+  },
+  "id": "request-uuid"
+}
+```
 
-## Usage
+### Agent Card
 
-This template follows a "bring your own agent" approach - you focus on your business logic, and the template handles everything else (UI, infrastructure, deployment, monitoring).
-1. **Prototype:** Build your Generative AI Agent using the intro notebooks in `notebooks/` for guidance. Use Vertex AI Evaluation to assess performance.
-2. **Integrate:** Import your agent into the app by editing `app/agent.py`.
-3. **Test:** Explore your agent functionality using the local playground with `make playground`. The playground automatically reloads your agent on code changes.
-4. **Deploy:** Set up and initiate the CI/CD pipelines, customizing tests as necessary. Refer to the [deployment section](#deployment) for comprehensive instructions. For streamlined infrastructure deployment, simply run `uvx agent-starter-pack setup-cicd`. Check out the [`agent-starter-pack setup-cicd` CLI command](https://googlecloudplatform.github.io/agent-starter-pack/cli/setup_cicd.html). Currently supports GitHub with both Google Cloud Build and GitHub Actions as CI/CD runners.
-5. **Monitor:** Track performance and gather insights using BigQuery telemetry data, Cloud Logging, and Cloud Trace to iterate on your application.
+```http
+GET /a2a/vishop_agent/.well-known/agent-card.json
+```
 
-The project includes a `GEMINI.md` file that provides context for AI tools like Gemini CLI when asking questions about your template.
+Returns agent capabilities and metadata for A2A discovery.
 
+## 🧠 Agent Configuration
 
-## Deployment
+### Model Setup
 
-> **Note:** For a streamlined one-command deployment of the entire CI/CD pipeline and infrastructure using Terraform, you can use the [`agent-starter-pack setup-cicd` CLI command](https://googlecloudplatform.github.io/agent-starter-pack/cli/setup_cicd.html). Currently supports GitHub with both Google Cloud Build and GitHub Actions as CI/CD runners.
+```python
+from google.adk.agents import Agent
+from google.adk.models import Gemini
+from google.adk.tools import google_search
 
-### Dev Environment
+root_agent = Agent(
+    name="vishop_shopping_scout",
+    model=Gemini(model="gemini-3-pro-preview"),
+    description="I am a Shopping Scout. I find products online.",
+    instruction="...",
+    tools=[google_search]
+)
+```
 
-You can test deployment towards a Dev Environment using the following command:
+### Key Features
+
+| Feature | Description |
+|---------|-------------|
+| **Google Search Tool** | Real-time web search for products |
+| **Session Memory** | Maintains conversation context |
+| **A2UI Generation** | Returns rich UI components |
+| **Markdown Responses** | Formatted text with links |
+
+## 🎨 A2UI Protocol
+
+The agent generates dynamic UI using the A2UI protocol:
+
+### Example A2UI Response
+
+```json
+{
+  "beginRendering": {
+    "surfaceId": "product-card-1",
+    "root": "card-root"
+  },
+  "surfaceUpdate": {
+    "surfaceId": "product-card-1",
+    "components": [
+      {
+        "id": "card-root",
+        "component": {
+          "Card": {
+            "child": "content-column"
+          }
+        }
+      },
+      {
+        "id": "product-title",
+        "component": {
+          "Text": {
+            "text": { "literalString": "Apple AirPods Max" },
+            "usageHint": "h2"
+          }
+        }
+      },
+      {
+        "id": "buy-button",
+        "component": {
+          "Button": {
+            "child": "button-text",
+            "primary": true,
+            "action": {
+              "name": "open_url",
+              "context": [{ "key": "url", "value": { "literalString": "https://..." }}]
+            }
+          }
+        }
+      }
+    ]
+  }
+}
+```
+
+## ⚙️ Environment Variables
 
 ```bash
-gcloud config set project <your-dev-project-id>
-make deploy
+# Required
+GOOGLE_API_KEY=your_gemini_api_key
+
+# Optional
+GOOGLE_CLOUD_PROJECT=your_gcp_project
+GOOGLE_GENAI_USE_VERTEXAI=False
+GOOGLE_CLOUD_LOCATION=us-central1
+PORT=10004
+APP_URL=http://localhost:10004
 ```
 
+## 🔧 Development
 
-The repository includes a Terraform configuration for the setup of the Dev Google Cloud project.
-See [deployment/README.md](deployment/README.md) for instructions.
+### Running Locally
 
-### Production Deployment
+```bash
+# Development mode with auto-reload
+uvicorn app.fast_api_app:app --reload --port 10004
+```
 
-The repository includes a Terraform configuration for the setup of a production Google Cloud project. Refer to [deployment/README.md](deployment/README.md) for detailed instructions on how to deploy the infrastructure and application.
+### Running Tests
 
-## Monitoring and Observability
+```bash
+pytest tests/
+```
 
-The application provides two levels of observability:
+### Linting
 
-**1. Agent Telemetry Events (Always Enabled)**
-- OpenTelemetry traces and spans exported to **Cloud Trace**
-- Tracks agent execution, latency, and system metrics
+```bash
+# Using ruff
+ruff check app/
+ruff format app/
+```
 
-**2. Prompt-Response Logging (Configurable)**
-- GenAI instrumentation captures LLM interactions (tokens, model, timing)
-- Exported to **Google Cloud Storage** (JSONL), **BigQuery** (external tables), and **Cloud Logging** (dedicated bucket)
+## 🚢 Deployment
 
-| Environment | Prompt-Response Logging |
-|-------------|-------------------------|
-| **Local Development** (`make playground`) | ❌ Disabled by default |
-| **Deployed Environments** (via Terraform) | ✅ **Enabled by default** (privacy-preserving: metadata only, no prompts/responses) |
+### Cloud Run
 
-**To enable locally:** Set `LOGS_BUCKET_NAME` and `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=NO_CONTENT`.
+```bash
+# Deploy to Google Cloud Run
+cd deployment
+terraform init
+terraform apply
+```
 
-**To disable in deployments:** Edit Terraform config to set `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=false`.
+### Docker
 
-See the [observability guide](https://googlecloudplatform.github.io/agent-starter-pack/guide/observability.html) for detailed instructions, example queries, and visualization options.
+```bash
+docker build -t vishop-agent .
+docker run -p 10004:10004 -e GOOGLE_API_KEY=xxx vishop-agent
+```
+
+## 📊 Agent Capabilities
+
+| Capability | Status |
+|------------|--------|
+| Product Search | ✅ Active |
+| Price Lookup | ✅ Active |
+| Alternative Finding | ✅ Active |
+| A2UI Generation | ✅ Active |
+| Streaming | ❌ Disabled |
+| Multi-turn Conversation | ✅ Active |
+
+## 🔒 Security
+
+- API keys loaded from environment
+- No persistent storage of user queries
+- Session data in-memory only
+- CORS configured for allowed origins
+
+## 📚 Dependencies
+
+- **google-adk** - Agent Development Kit
+- **a2a-sdk** - Agent-to-Agent Protocol SDK
+- **FastAPI** - Web framework
+- **google-generativeai** - Gemini API client
+- **uvicorn** - ASGI server
+
+---
+
+<p align="center">
+  Part of the <a href="../README.md">ViShop</a> project
+</p>
