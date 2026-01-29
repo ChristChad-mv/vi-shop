@@ -6,8 +6,10 @@ This module sets up the FastAPI server with A2A protocol support for the ViShop 
 
 import os
 import uuid
+import json
 import logging
 from typing import Optional
+from pathlib import Path
 from dotenv import load_dotenv
 
 # Load environment variables at the very beginning
@@ -163,20 +165,40 @@ app.add_middleware(
 )
 
 # ============================================================================
+#  UCP Profile Endpoint (Universal Commerce Protocol)
+# ============================================================================
+
+@app.get("/.well-known/ucp")
+async def get_ucp_profile():
+    """Serve the UCP merchant profile for capability negotiation."""
+    ucp_path = Path(__file__).parent / "data" / "ucp.json"
+    try:
+        with ucp_path.open() as f:
+            return JSONResponse(content=json.load(f))
+    except FileNotFoundError:
+        return JSONResponse(
+            content={"error": "UCP profile not found"},
+            status_code=404
+        )
+
+# ============================================================================
 #  Simplified Chat Endpoint (for direct React/Extension clients)
 # ============================================================================
+
 
 class SimpleChatRequest(BaseModel):
     """Simple chat request for clients that don't want to use full A2A protocol."""
     text: str
     context_id: Optional[str] = None
+    image: Optional[str] = None  # Base64 encoded image
 
 
 class SimpleChatResponse(BaseModel):
-    """Simple chat response with conversation context."""
+    """Simple chat response with conversation context and optional UCP checkout."""
     text: str
     context_id: str
     parts: list = []
+    checkout: Optional[dict] = None  # UCP Checkout data if available
 
 
 @app.post("/chat", response_model=SimpleChatResponse)
@@ -209,10 +231,33 @@ async def simple_chat(request: SimpleChatRequest):
             )
             logger.info(f"Created new session: {context_id}")
         
-        # Create user content
+        # Create parts for user content
+        parts = [genai_types.Part(text=request.text)]
+        
+        # If image is provided, add it as an inline_data part
+        if request.image:
+            try:
+                import base64
+                if "," in request.image:
+                    header, encoded = request.image.split(",", 1)
+                    mime_type = header.split(";")[0].split(":")[1]
+                else:
+                    encoded = request.image
+                    mime_type = "image/jpeg" # Default
+                
+                parts.append(genai_types.Part(
+                    inline_data=genai_types.Blob(
+                        data=base64.b64decode(encoded),
+                        mime_type=mime_type
+                    )
+                ))
+                logger.info(f"Added image part to request (mime: {mime_type})")
+            except Exception as e:
+                logger.warning(f"Could not parse image: {e}")
+
         user_content = genai_types.Content(
             role="user",
-            parts=[genai_types.Part(text=request.text)]
+            parts=parts
         )
         
         # Run the agent
@@ -239,10 +284,38 @@ async def simple_chat(request: SimpleChatRequest):
         
         logger.info(f"[/chat] Response: {response_text[:200]}...")
         
+        # Extract checkout data from session state if available
+        checkout_data = None
+        try:
+            # Get the session to check for checkout state
+            updated_session = await session_service.get_session(
+                app_name=adk_app.name,
+                user_id=user_id,
+                session_id=context_id
+            )
+            if updated_session and updated_session.state:
+                # 1. Try the captured UCP metadata from after_tool_callback
+                checkout_data = updated_session.state.get("__latest_checkout__")
+                
+                # 2. Fallback to direct store lookup if needed
+                if not checkout_data:
+                    checkout_id = updated_session.state.get("user:checkout_id")
+                    if checkout_id:
+                        from app.checkout_store import checkout_store
+                        checkout = checkout_store.get_checkout(checkout_id)
+                        if checkout:
+                            checkout_data = checkout.to_dict()
+                
+                if checkout_data:
+                    logger.info(f"[/chat] Including checkout data in response")
+        except Exception as e:
+            logger.warning(f"Could not extract checkout data: {e}")
+        
         return SimpleChatResponse(
             text=response_text,
             context_id=context_id,
-            parts=response_parts[:5]  # Limit parts for response size
+            parts=response_parts[:5],  # Limit parts for response size
+            checkout=checkout_data
         )
         
     except Exception as e:

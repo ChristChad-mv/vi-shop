@@ -1,0 +1,38 @@
+{
+    "ucp": {
+        "version": "2026-01-11",
+        "services": {
+            "dev.ucp.shopping": {
+                "version": "2026-01-11",
+                "spec": "https://ucp.dev/specs/shopping"
+            }
+        },
+        "capabilities": [
+            {
+                "name": "dev.ucp.shopping.checkout",
+                "version": "2026-01-11",
+                "spec": "https://ucp.dev/specs/shopping/checkout",
+                "schema": "https://ucp.dev/schemas/shopping/checkout.json"
+            },
+            {
+                "name": "dev.ucp.shopping.fulfillment",
+                "version": "2026-01-11",
+                "extends": "dev.ucp.shopping.checkout"
+            }
+        ]
+    },
+    "payment": {
+        "handlers": [
+            {
+                "id": "mock_payment",
+                "name": "vishop.mock.payment",
+                "version": "2026-01-11"
+            }
+        ]
+    },
+    "merchant": {
+        "name": "ViShop Demo",
+        "description": "AI-Powered Video Shopping Assistant",
+        "url": "https://vishop.demo"
+    }
+}

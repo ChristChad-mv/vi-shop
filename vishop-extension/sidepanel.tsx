@@ -1,10 +1,16 @@
 import { useEffect, useState, useRef } from "react"
-import "./sidepanel.css"
-import "./components/A2UIEngine.css"
 import { A2UIEngine } from "./components/A2UIEngine"
 import { MarkdownMessage } from "./components/MarkdownMessage"
+import { Checkout } from "./components/Checkout"
+import { PaymentSelector } from "./components/PaymentSelector"
+import { CheckoutForm } from "./components/CheckoutForm"
 import { useA2A } from "./hooks/useA2A"
 import { logger } from "./config"
+import "./sidepanel.css"
+import "./components/A2UIEngine.css"
+import "./components/Checkout.css"
+import "./components/PaymentSelector.css"
+import "./components/CheckoutForm.css"
 
 interface Product {
     id: string
@@ -16,6 +22,8 @@ interface Product {
 interface Message {
     role: "user" | "assistant"
     content: string
+    a2ui?: any[]       // Optional A2UI messages snapshot
+    checkout?: any     // Optional Checkout data snapshot
 }
 
 const ProductIcon: React.FC<{ label: string }> = ({ label }) => {
@@ -90,22 +98,32 @@ function SidePanel() {
         agent.resetContext();
         setMessages([]);
 
-        const responseText = await agent.sendMessage(`Analyze this product in detail: ${p.label}`);
-        if (responseText) {
-            setMessages([{ role: "assistant", content: responseText }]);
+        const response = await agent.sendMessage(`Analyze this product in detail: ${p.label}`, lastImage);
+        if (response) {
+            setMessages([{
+                role: "assistant",
+                content: response.text,
+                a2ui: response.a2ui,
+                checkout: response.checkout
+            }]);
         }
     }
 
-    const handleSendMessage = async () => {
-        const text = inputValue.trim();
+    const handleSendMessage = async (textOverride?: string) => {
+        const text = textOverride || inputValue.trim();
         if (!text || !selectedProduct || agent.isCommunicating) return;
 
         setMessages(prev => [...prev, { role: "user", content: text }]);
         setInputValue("");
 
-        const responseText = await agent.sendMessage(text);
-        if (responseText) {
-            setMessages(prev => [...prev, { role: "assistant", content: responseText }]);
+        const response = await agent.sendMessage(text, lastImage);
+        if (response) {
+            setMessages(prev => [...prev, {
+                role: "assistant",
+                content: response.text,
+                a2ui: response.a2ui,
+                checkout: response.checkout
+            }]);
         }
     }
 
@@ -174,8 +192,54 @@ function SidePanel() {
 
                     <div className="sp-chat-content">
                         {messages.map((msg, i) => (
-                            <div key={i} className={`${msg.role}-msg`}>
-                                {msg.role === 'assistant' ? <MarkdownMessage content={msg.content} /> : msg.content}
+                            <div key={i} className={`${msg.role}-msg-container`}>
+                                <div className={`${msg.role}-msg`}>
+                                    {msg.role === 'assistant' ? <MarkdownMessage content={msg.content} /> : msg.content}
+                                </div>
+
+                                {msg.role === 'assistant' && msg.a2ui && msg.a2ui.length > 0 && (
+                                    <div className="sp-agent-surface-inline thread-card">
+                                        <A2UIEngine messages={msg.a2ui} onAction={agent.dispatchAction} />
+                                    </div>
+                                )}
+
+                                {msg.role === 'assistant' && msg.checkout && (() => {
+                                    const text = msg.content.toLowerCase();
+                                    // Detect if agent is EXPLICITLY asking for shipping/email info
+                                    const isAskingForInfo = (text.includes('email') || text.includes('shipping') || text.includes('address') || text.includes('details')) && msg.checkout.status === 'incomplete';
+
+                                    // Detect if agent is EXPLICITLY asking for payment choice
+                                    const isAskingForPayment = (text.includes('payment') || text.includes('card') || text.includes('method')) && msg.checkout.status === 'ready_for_complete';
+
+                                    const hasCardSelected = !!msg.checkout.payment?.selected_instrument_id;
+
+                                    return (
+                                        <div className="thread-card">
+                                            <Checkout
+                                                checkout={msg.checkout}
+                                                // Only hide buttons if the form or card list is ACTIVELY being shown
+                                                hideActions={isAskingForInfo || (isAskingForPayment && !hasCardSelected)}
+                                                onProceedToPayment={() => handleSendMessage("I want to proceed to checkout")}
+                                                onConfirmPayment={() => handleSendMessage("Confirm my purchase")}
+                                            />
+
+                                            {/* Step 2: Show Integrated Form ONLY if agent is asking for details */}
+                                            {isAskingForInfo && (
+                                                <CheckoutForm
+                                                    onSubmit={(data) => handleSendMessage(`My shipping details are: ${data.first_name} ${data.last_name}, ${data.email}, ${data.street_address}, ${data.city}, ${data.region}, ${data.postal_code}`)}
+                                                />
+                                            )}
+
+                                            {/* Step 3: Show Payment Selector ONLY if agent is asking for payment and none selected */}
+                                            {isAskingForPayment && !hasCardSelected && msg.checkout.payment?.instruments && (
+                                                <PaymentSelector
+                                                    instruments={msg.checkout.payment.instruments}
+                                                    onSelect={(id) => handleSendMessage(`I select payment method ${id}`)}
+                                                />
+                                            )}
+                                        </div>
+                                    );
+                                })()}
                             </div>
                         ))}
 
@@ -185,12 +249,6 @@ function SidePanel() {
                                     <div className="thinking-dot"></div><div className="thinking-dot"></div><div className="thinking-dot"></div>
                                 </div>
                                 <span className="thinking-text">Gemini is researching...</span>
-                            </div>
-                        )}
-
-                        {agent.a2uiMessages.length > 0 && (
-                            <div className="sp-agent-surface-inline">
-                                <A2UIEngine messages={agent.a2uiMessages} onAction={agent.dispatchAction} />
                             </div>
                         )}
                         <div ref={chatEndRef} />
@@ -205,7 +263,10 @@ function SidePanel() {
                             onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
                             disabled={agent.isCommunicating}
                         />
-                        <button onClick={handleSendMessage} disabled={agent.isCommunicating}>
+                        <button
+                            onClick={() => handleSendMessage()}
+                            disabled={agent.isCommunicating}
+                        >
                             {agent.isCommunicating ? "⌛" : "🚀"}
                         </button>
                     </div>
