@@ -40,7 +40,8 @@ const StyleChat: React.FC = () => {
   const [isTyping, setIsTyping] = useState(false);
   const [inputValue, setInputValue] = useState('');
   const [contextId, setContextId] = useState<string | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const isInitialMount = useRef(true);
 
   const initialProduct: Product = {
     id: 'floral-dress',
@@ -62,10 +63,17 @@ const StyleChat: React.FC = () => {
   ]);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messagesContainerRef.current) {
+      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+    }
   };
 
   useEffect(() => {
+    // Skip auto-scroll on initial mount
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
     scrollToBottom();
   }, [messages, isTyping]);
 
@@ -201,7 +209,7 @@ const StyleChat: React.FC = () => {
             </div>
 
             {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-6 bg-gradient-to-b from-[#0e0e10] to-[#050507]">
+            <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-5 space-y-6 bg-gradient-to-b from-[#0e0e10] to-[#050507]">
               {messages.map((msg) => (
                 <div key={msg.id} className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
                   <div className={`max-w-[85%] rounded-2xl p-4 shadow-lg ${msg.sender === 'user'
@@ -276,7 +284,6 @@ const StyleChat: React.FC = () => {
                   <SearchingIndicator />
                 </div>
               )}
-              <div ref={messagesEndRef} />
             </div>
 
             {/* Input Area */}
