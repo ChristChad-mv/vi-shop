@@ -7,8 +7,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Set dynamic port for Cloud Run
-ENV PORT=8080
-EXPOSE 8080
+# Set port to 8000 to match extension config
+ENV PORT=8000
+EXPOSE 8000
 
 CMD ["python", "main.py"]
