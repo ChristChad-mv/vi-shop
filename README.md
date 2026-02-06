@@ -87,18 +87,27 @@ vishop/
 
 ## 🚀 Quick Start
 
-### Prerequisites
+The easiest way to run the entire stack (Agent, Backend, Web Demo) is using **Docker Compose**.
 
-- **Python 3.10+** with `uv` package manager
-- **Node.js 18+** with `yarn`
-- **Google API Key** with Gemini API access
-- **Chrome Browser** (for extension)
+### 🐳 Docker Quick Start (Recommended for Judges)
 
-### 1. Clone & Setup
+1. Ensure you have your `GOOGLE_API_KEY` in `vishop-agent/.env` and `vishop-backend/.env`.
+2. Run from the root directory:
 
-```bash
-git clone https://github.com/yourusername/vishop.git
+   ```bash
+   docker-compose up --build
+   ```
+
+3. Follow the [Docker Instructions](./DOCKER_INSTRUCTIONS.md) to load the extension.
+
+---
+
+### 🛠️ Manual Development Setup
+
+#### Prerequisites
+
 cd vishop
+
 ```
 
 ### 2. Start the Backend (Product Detection)
