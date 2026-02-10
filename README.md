@@ -1,4 +1,4 @@
-# <img src="logo.jpeg" alt="ViShop Logo" width="40"/> ViShop - The Shazam of Video Shopping
+# <img src="logo.jpeg" alt="ViShop Logo" width="40"/> ViShop - The Shazam of Video Shopping 
 
 > **Transform any video into an instant shopping experience powered by Google Gemini 3**
 
